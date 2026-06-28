@@ -427,6 +427,27 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
 }
 
+// Copy text to the clipboard. Uses the async Clipboard API (works on
+// http://127.0.0.1, which counts as a secure context) with a textarea
+// fallback for older browsers.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text || "");
+    return true;
+  } catch (_) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text || "";
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch (_) { return false; }
+  }
+}
+
 // Convert one item. force_ocr is sent ONLY when forceOcr === true, so the
 // first (free) pass never spends API tokens.
 async function convertItem(it, forceOcr) {
