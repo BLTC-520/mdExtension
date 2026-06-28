@@ -365,7 +365,12 @@ function render() {
       dl.className = "pill";
       dl.textContent = "💾 Download";
       dl.addEventListener("click", () => downloadOne(it));
-      row.append(input, dl);
+      const claudeBtn = document.createElement("button");
+      claudeBtn.className = "pill ghost";
+      claudeBtn.textContent = "🤖 Open in Claude";
+      claudeBtn.title = "Copy this Markdown and open Claude Desktop — then paste with ⌘V";
+      claudeBtn.addEventListener("click", () => openInClaude(it));
+      row.append(input, dl, claudeBtn);
       div.append(row);
 
       // tabbed preview (rendered / source)
@@ -446,6 +451,17 @@ async function copyText(text) {
       return ok;
     } catch (_) { return false; }
   }
+}
+
+// Send a file's Markdown to Claude Desktop. The claude:// URL scheme only
+// launches/focuses the app — it can't carry the text — so we copy the
+// Markdown to the clipboard first and the user pastes it (⌘V).
+async function openInClaude(it) {
+  const copied = await copyText(it.markdown || "");
+  location.href = "claude://";   // launch / focus Claude Desktop
+  toast(copied
+    ? "✨ Copied! Paste into Claude with ⌘V"
+    : "Opened Claude — copy from the Source tab, then paste");
 }
 
 // Convert one item. force_ocr is sent ONLY when forceOcr === true, so the
