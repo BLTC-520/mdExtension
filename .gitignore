@@ -1,3 +1,6 @@
+# MarkItDown checkout (cloned by run.sh on first run)
+markitdown/
+
 # Python virtual environment (created by run.sh)
 .venv/
 __pycache__/

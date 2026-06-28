@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # One-shot launcher for the MarkItDown web app:
+#   - clones microsoft/markitdown into ./markitdown on first run if missing
 #   - creates/uses a local virtualenv (first run installs deps)
 #   - loads OPENAI_API_KEY from ../.env or ./.env if present (enables OCR)
 #   - starts the Flask server and opens it in your browser
@@ -33,7 +34,7 @@ source "$VENV/bin/activate"
 # Locate a cloned MarkItDown repo (the prerequisite). Override with
 # MARKITDOWN_DIR=/path/to/markitdown if it lives somewhere unusual.
 MITPKG=""
-for ROOT in "${MARKITDOWN_DIR:-}" ".." "../markitdown" "../../markitdown" \
+for ROOT in "${MARKITDOWN_DIR:-}" "markitdown" "." ".." "../markitdown" "../../markitdown" \
             "$HOME/Documents/markitdown" "$HOME/markitdown"; do
   [ -n "$ROOT" ] || continue
   if [ -f "$ROOT/packages/markitdown/pyproject.toml" ]; then
@@ -42,14 +43,25 @@ for ROOT in "${MARKITDOWN_DIR:-}" ".." "../markitdown" "../../markitdown" \
   fi
 done
 
+# Not found locally — clone microsoft/markitdown into ./markitdown so a fresh
+# checkout of this repo works in one shot. Skipped if ./markitdown already
+# exists (e.g. a partial clone) so we never clobber it.
+if [ -z "$MITPKG" ] && [ ! -e "markitdown" ] && command -v git >/dev/null 2>&1; then
+  echo "MarkItDown not found — cloning microsoft/markitdown into ./markitdown ..."
+  if git clone --depth 1 https://github.com/microsoft/markitdown.git markitdown \
+     && [ -f "markitdown/packages/markitdown/pyproject.toml" ]; then
+    MITPKG="markitdown/packages/markitdown"
+  fi
+fi
+
 if [ -z "$MITPKG" ]; then
   echo
-  echo "❌ Could not find a cloned MarkItDown repo." >&2
-  echo "   This app plugs into MarkItDown, which you clone yourself:" >&2
+  echo "❌ Could not find or clone a MarkItDown repo." >&2
+  echo "   This app plugs into MarkItDown. Clone it yourself:" >&2
   echo >&2
   echo "     git clone https://github.com/microsoft/markitdown.git" >&2
   echo >&2
-  echo "   Put it next to this folder (a sibling named 'markitdown'), or set:" >&2
+  echo "   Put it inside this folder (named 'markitdown') or next to it, or set:" >&2
   echo "     MARKITDOWN_DIR=/path/to/markitdown ./run.sh" >&2
   exit 1
 fi

@@ -7,31 +7,26 @@ download one file, all of them as a zip, or merged into a single `.md`. For PDFs
 whose text can't be extracted (fonts with no Unicode map), it can fall back to
 vision OCR — with a cost estimate first.
 
-This is a **separate add-on**. It does not bundle MarkItDown; you clone that
-yourself (see Prerequisites).
+This is a **separate add-on**. It does not bundle MarkItDown; `run.sh` clones it
+for you on first run (or reuses an existing checkout — see Prerequisites).
 
 ## Prerequisites
 
 1. **Python `>=3.10,<3.14`** (MarkItDown's `magika` dep has no 3.14 wheel yet).
    On macOS: `brew install python@3.12` — `run.sh` picks it up automatically.
-2. **A cloned MarkItDown repo**, placed as a sibling of this one:
+2. **Git** (so `run.sh` can clone MarkItDown). That's it — no manual clone
+   needed:
 
    ```bash
-   git clone https://github.com/microsoft/markitdown.git
-   git clone git@github.com:wxlim1012-crypto/mdExtension.git
+   git clone git@github.com:wxlim1012/mdExtension.git
+   cd mdExtension
+   ./run.sh            # clones microsoft/markitdown into ./markitdown for you
    ```
 
-   Resulting layout:
-
-   ```
-   some-folder/
-   ├── markitdown/      ← you clone this
-   └── mdExtension/     ← this repo
-   ```
-
-   `run.sh` searches `../markitdown`, `../../markitdown`, `~/Documents/markitdown`,
-   and the parent dir. If yours lives elsewhere, set
-   `MARKITDOWN_DIR=/path/to/markitdown`.
+   On first run the script clones MarkItDown into `./markitdown` (git-ignored).
+   If you already have a checkout, it's reused: `run.sh` searches `./markitdown`,
+   `../markitdown`, `../../markitdown`, `~/Documents/markitdown`, and the parent
+   dir. If yours lives elsewhere, set `MARKITDOWN_DIR=/path/to/markitdown`.
 
 ## Quick start
 
@@ -43,7 +38,8 @@ cd mdExtension      # this repo
 The script:
 
 1. Creates a local `.venv` on first run (preferring Python 3.12).
-2. Finds your cloned MarkItDown and installs it (editable) + Flask + OpenAI.
+2. Clones MarkItDown into `./markitdown` if missing (or finds your existing
+   checkout) and installs it (editable) + Flask + OpenAI.
 3. Loads `OPENAI_API_KEY` from `./.env` (or the MarkItDown repo's `.env`) if
    present — this enables OCR. **Optional**; the app works fully without it.
 4. Starts the server and opens **http://127.0.0.1:5001** in your browser.
