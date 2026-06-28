@@ -1,0 +1,10 @@
+# Python virtual environment (created by run.sh)
+.venv/
+__pycache__/
+*.pyc
+
+# Secrets — never commit your API key
+.env
+
+# OS / editor cruft
+.DS_Store

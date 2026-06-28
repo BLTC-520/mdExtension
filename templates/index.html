@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>✨ Markdown Magic ✨</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<!-- Markdown rendering (graceful fallback to raw source if offline) -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+<style>
+  :root {
+    --pink: #ff8fc7; --pink2: #ff6fb5; --lilac: #c4a7ff; --sky: #8fd3ff;
+    --cream: #fff6fb; --ink: #5b4159; --muted: #a98bb0; --card: #ffffff;
+    --ok: #2bbf7a; --warn: #f0a500; --err: #ff6b8a; --border: #ffd9ee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink);
+    font-family: "Quicksand", system-ui, sans-serif;
+    background: linear-gradient(135deg, #ffe3f3 0%, #f3e8ff 45%, #e3f4ff 100%);
+    background-attachment: fixed; padding: 28px 18px 80px;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; }
+  h1 {
+    font-family: "Baloo 2", cursive; font-size: 2.3rem; margin: 0; text-align: center;
+    background: linear-gradient(90deg, var(--pink2), var(--lilac), var(--sky));
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(255,140,200,.3));
+  }
+  .tagline { text-align: center; color: var(--muted); margin: 4px 0 22px; font-weight: 600; }
+
+  /* Step guide */
+  .steps { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 22px; }
+  .step {
+    background: rgba(255,255,255,.7); border: 2px solid var(--border); border-radius: 18px;
+    padding: 8px 14px; font-size: .85rem; font-weight: 600; color: var(--ink);
+    box-shadow: 0 4px 14px rgba(255,160,210,.18);
+  }
+  .step b { color: var(--pink2); }
+
+  /* Drop zone */
+  #drop {
+    position: relative; overflow: hidden; border: 3px dashed var(--pink);
+    border-radius: 28px; padding: 54px 24px; text-align: center; cursor: pointer;
+    background: rgba(255,255,255,.55); transition: transform .2s, box-shadow .2s, border-color .2s;
+    box-shadow: 0 10px 30px rgba(255,150,205,.22);
+  }
+  #drop:hover { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(255,150,205,.3); }
+  #drop.hover { border-color: var(--pink2); background: rgba(255,235,247,.92); transform: scale(1.02); }
+  #drop .magic {
+    font-family: "Baloo 2", cursive; font-size: 1.5rem; letter-spacing: .5px;
+    color: var(--pink2); display: inline-block; animation: bob 2.2s ease-in-out infinite;
+  }
+  #drop.hover .magic { animation: wiggle .5s ease-in-out infinite; }
+  #drop small { display: block; color: var(--muted); margin-top: 10px; font-weight: 600; }
+  .wand { display: inline-block; animation: spin 3s linear infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+  @keyframes wiggle { 0%,100% { transform: rotate(-3deg) scale(1.05) } 50% { transform: rotate(3deg) scale(1.08) } }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  /* floating sparkles in drop zone */
+  .spark { position: absolute; font-size: 1.1rem; opacity: .8; animation: float 6s linear infinite; pointer-events: none; }
+  @keyframes float {
+    0% { transform: translateY(20px) scale(.6); opacity: 0 }
+    20% { opacity: .9 }
+    100% { transform: translateY(-120px) scale(1.1) rotate(40deg); opacity: 0 }
+  }
+  input[type=file] { display: none; }
+
+  /* status pill row */
+  .bar { display: flex; gap: 10px; align-items: center; margin: 20px 0 6px; flex-wrap: wrap; }
+  .bar .spacer { flex: 1; }
+  .pill {
+    border: 0; border-radius: 22px; padding: 11px 18px; font-weight: 700; cursor: pointer;
+    font-family: "Baloo 2", cursive; font-size: .95rem; color: #fff;
+    background: linear-gradient(90deg, var(--pink2), var(--lilac));
+    box-shadow: 0 6px 18px rgba(255,120,185,.4); transition: transform .12s, filter .12s;
+  }
+  .pill:hover { transform: translateY(-1px); filter: brightness(1.05); }
+  .pill:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+  .pill.ghost { background: #fff; color: var(--pink2); border: 2px solid var(--border); box-shadow: none; }
+  .ocr-status {
+    font-size: .82rem; font-weight: 700; padding: 6px 12px; border-radius: 18px;
+  }
+  .ocr-status.on { background: #e8fff3; color: var(--ok); border: 1.5px solid #b6f0d2; }
+  .ocr-status.off { background: #fff4f6; color: var(--err); border: 1.5px solid #ffd0da; }
+  .toggle { display: flex; align-items: center; gap: 7px; font-size: .82rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .toggle input { accent-color: var(--pink2); width: 16px; height: 16px; }
+  .count { font-size: .82rem; color: var(--muted); font-weight: 700; }
+
+  /* cards */
+  .item {
+    background: var(--card); border: 2px solid var(--border); border-radius: 22px;
+    padding: 16px 18px; margin-top: 14px; box-shadow: 0 8px 22px rgba(255,160,210,.16);
+    animation: pop .3s ease;
+  }
+  @keyframes pop { from { transform: scale(.96); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+  .item .top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .item .emoji { font-size: 1.3rem; }
+  .item .src { font-weight: 700; word-break: break-all; flex: 1; min-width: 150px; }
+  .status { font-size: .76rem; padding: 3px 11px; border-radius: 20px; white-space: nowrap; font-weight: 700; }
+  .status.pending { background: #fff6df; color: var(--warn); }
+  .status.done { background: #e8fff3; color: var(--ok); }
+  .status.error { background: #fff4f6; color: var(--err); }
+  .ocr-tag { background: #efe7ff; color: #8b5cf6; }
+  .dots::after { content: "✨"; animation: dots 1s steps(4) infinite; }
+  @keyframes dots { 0%{content:"✨"} 25%{content:"✨✨"} 50%{content:"✨✨✨"} 75%{content:"✨✨"} }
+
+  .name-row { display: flex; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  .name-row label { color: var(--muted); font-size: .8rem; font-weight: 700; }
+  .name-row input {
+    flex: 1; min-width: 150px; background: var(--cream); border: 2px solid var(--border);
+    color: var(--ink); padding: 9px 12px; border-radius: 14px; font-size: .92rem; font-family: inherit; font-weight: 600;
+  }
+  .name-row input:focus { outline: none; border-color: var(--pink2); }
+  .name-row .pill { padding: 9px 16px; font-size: .88rem; }
+
+  .errmsg { color: var(--err); font-size: .85rem; margin-top: 10px; font-weight: 600; }
+  .warn { color: #9a6b00; background: #fff6df; border: 1.5px solid #ffe7a3; border-radius: 14px; padding: 10px 12px;
+          font-size: .84rem; margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-weight: 600; }
+
+  /* preview */
+  .tabs { display: flex; gap: 6px; margin-top: 14px; }
+  .tab {
+    border: 2px solid var(--border); background: #fff; color: var(--muted); cursor: pointer;
+    border-radius: 12px 12px 0 0; padding: 6px 14px; font-weight: 700; font-size: .8rem; font-family: inherit;
+  }
+  .tab.active { background: var(--cream); color: var(--pink2); border-bottom-color: var(--cream); }
+  .view {
+    border: 2px solid var(--border); border-radius: 0 14px 14px 14px; background: var(--cream);
+    padding: 14px 16px; max-height: 360px; overflow: auto;
+  }
+  .view.source pre { margin: 0; white-space: pre-wrap; font-size: .82rem; color: #6b4d68; font-family: ui-monospace, monospace; }
+  /* rendered markdown styling */
+  .md h1,.md h2,.md h3 { font-family: "Baloo 2", cursive; color: var(--pink2); margin: .6em 0 .3em; }
+  .md h1 { font-size: 1.4rem; } .md h2 { font-size: 1.2rem; } .md h3 { font-size: 1.05rem; }
+  .md p,.md li { line-height: 1.6; }
+  .md code { background: #ffe9f4; padding: 1px 5px; border-radius: 6px; font-size: .85em; }
+  .md pre { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px; overflow:auto; }
+  .md table { border-collapse: collapse; margin: .5em 0; }
+  .md th,.md td { border: 1px solid var(--border); padding: 5px 10px; }
+  .md th { background: #ffe9f4; }
+  .md blockquote { border-left: 3px solid var(--pink); margin: .5em 0; padding-left: 12px; color: var(--muted); }
+  .md img { max-width: 100%; }
+  .hidden { display: none; }
+  .footer { text-align: center; color: var(--muted); font-size: .78rem; margin-top: 30px; font-weight: 600; }
+  .folder-link { display:block; text-align:center; margin-top:10px; color: var(--pink2); font-weight:700; font-size:.85rem; cursor:pointer; }
+  .folder-link:hover { text-decoration: underline; }
+
+  /* cost modal */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(120,80,120,.35); backdrop-filter: blur(3px);
+    display: flex; align-items: center; justify-content: center; z-index: 200; animation: fade .2s;
+  }
+  /* Must beat the generic .hidden rule above (equal specificity → later wins),
+     so scope it to .overlay to actually hide the modal on load. */
+  .overlay.hidden { display: none; }
+  @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+  .modal {
+    background: #fff; border: 3px solid var(--border); border-radius: 26px; padding: 26px 26px 22px;
+    max-width: 380px; width: calc(100% - 40px); text-align: center; box-shadow: 0 20px 60px rgba(255,120,185,.4);
+    animation: pop .25s ease;
+  }
+  .modal h2 { font-family: "Baloo 2", cursive; color: var(--pink2); margin: 0 0 6px; font-size: 1.4rem; }
+  .modal p { color: var(--ink); font-weight: 600; margin: 6px 0; line-height: 1.5; }
+  .modal .est {
+    background: var(--cream); border: 2px solid var(--border); border-radius: 16px; padding: 12px;
+    margin: 14px 0; font-weight: 700;
+  }
+  .modal .est .big { font-family: "Baloo 2", cursive; font-size: 1.6rem; color: var(--lilac); display:block; }
+  .modal .note { font-size: .74rem; color: var(--muted); font-weight: 600; }
+  .modal .actions { display: flex; gap: 10px; margin-top: 16px; }
+  .modal .actions .pill { flex: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>✨ Markdown Magic ✨</h1>
+  <p class="tagline">drop a file, watch it turn into pretty Markdown 💖</p>
+
+  <div class="steps">
+    <div class="step"><b>1.</b> Drop 💧</div>
+    <div class="step"><b>2.</b> Rename ✏️</div>
+    <div class="step"><b>3.</b> Preview 👀</div>
+    <div class="step"><b>4.</b> Download 💾</div>
+  </div>
+
+  <div id="drop">
+    <span class="magic">THROW YOUR PDF HERE <span class="wand">🪄</span><br/>AND SEE THE MAGIC</span>
+    <small>PDF · Word · PowerPoint · Excel · images · audio · HTML · CSV/JSON/XML · ZIP · EPub … (or click me!)</small>
+  </div>
+  <input type="file" id="picker" multiple />
+  <input type="file" id="folderPicker" webkitdirectory directory multiple />
+  <span class="folder-link" id="pickFolder">📁 …or pick a whole folder</span>
+
+  <div class="bar">
+    <button id="downloadAll" class="pill" disabled>💾 Download all (.zip)</button>
+    <button id="mergeAll" class="pill" disabled>📄 Merge into one .md</button>
+    <button id="clear" class="pill ghost" disabled>🧹 Clear</button>
+    <div class="spacer"></div>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="bar">
+    {% if ocr_ready %}
+    <span class="ocr-status on">🔮 Magic OCR: paired &amp; ready</span>
+    {% else %}
+    <span class="ocr-status off">🔮 Magic OCR: not paired (add OPENAI_API_KEY to .env)</span>
+    {% endif %}
+    <label class="toggle"><input type="checkbox" id="forceOcr" /> always use ✨ OCR on PDFs</label>
+  </div>
+
+  <div id="list"></div>
+
+  <p class="footer">made with 💕 · runs locally · your files never leave your computer (except PDF pages sent for OCR magic)</p>
+</div>
+
+<div class="overlay hidden" id="overlay">
+  <div class="modal">
+    <h2>🔮 OCR magic needed!</h2>
+    <p id="modalLead"></p>
+    <div class="est">
+      <span class="big" id="modalCost"></span>
+      <span id="modalDetail"></span>
+    </div>
+    <p class="note">Rough estimate for a gpt-4o-class vision model. Actual cost depends on your provider's pricing &amp; page complexity. PDF page images are sent over the network.</p>
+    <div class="actions">
+      <button class="pill ghost" id="modalNo">No thanks 🙅‍♀️</button>
+      <button class="pill" id="modalYes">✨ Yes, do magic!</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const OCR_READY = {{ 'true' if ocr_ready else 'false' }};
+// Rough cost model for a gpt-4o-class vision model (estimate only).
+const OCR_TOKENS_PER_PAGE = 2300;   // ~1500 input (page image) + ~800 output
+const OCR_USD_PER_PAGE = 0.013;     // ballpark $ per rendered page
+
+const drop = document.getElementById("drop");
+const picker = document.getElementById("picker");
+const folderPicker = document.getElementById("folderPicker");
+const pickFolder = document.getElementById("pickFolder");
+const list = document.getElementById("list");
+const downloadAllBtn = document.getElementById("downloadAll");
+const mergeAllBtn = document.getElementById("mergeAll");
+const clearBtn = document.getElementById("clear");
+const countEl = document.getElementById("count");
+const forceOcrEl = document.getElementById("forceOcr");
+const overlay = document.getElementById("overlay");
+
+if (window.marked) marked.setOptions({ breaks: true, gfm: true });
+
+// persist the one remaining setting
+const LS = "markdown_magic_force_ocr";
+forceOcrEl.checked = localStorage.getItem(LS) === "1";
+forceOcrEl.addEventListener("change", () => localStorage.setItem(LS, forceOcrEl.checked ? "1" : "0"));
+
+// floating sparkles inside the drop zone
+const SPARKS = ["✨","💖","🌸","⭐","💫","🎀"];
+function spawnSpark() {
+  const s = document.createElement("span");
+  s.className = "spark";
+  s.textContent = SPARKS[Math.floor((Date.now() / 137) % SPARKS.length)];
+  s.style.left = (10 + (Date.now() % 80)) + "%";
+  s.style.bottom = "10px";
+  s.style.animationDuration = (4 + (Date.now() % 3)) + "s";
+  drop.appendChild(s);
+  setTimeout(() => s.remove(), 7000);
+}
+setInterval(spawnSpark, 700);
+
+// id -> item
+const items = new Map();
+let nextId = 1;
+
+function emojiFor(name) {
+  const e = (name.split(".").pop() || "").toLowerCase();
+  const map = { pdf:"📕", doc:"📘", docx:"📘", ppt:"📙", pptx:"📙", xls:"📗", xlsx:"📗",
+    csv:"📗", png:"🖼️", jpg:"🖼️", jpeg:"🖼️", gif:"🖼️", mp3:"🎵", wav:"🎵",
+    html:"🌐", htm:"🌐", json:"🧩", xml:"🧩", zip:"🗜️", epub:"📚", txt:"📄" };
+  return map[e] || "📄";
+}
+
+function refreshControls() {
+  const done = [...items.values()].filter(i => i.status === "done");
+  downloadAllBtn.disabled = done.length === 0;
+  mergeAllBtn.disabled = done.length < 2;
+  clearBtn.disabled = items.size === 0;
+  countEl.textContent = items.size ? `${done.length}/${items.size} done ✨` : "";
+}
+
+function escapeHtml(s) {
+  return (s || "").replace(/[&<>"']/g, c =>
+    ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+function ensureMd(name) {
+  name = (name || "output").trim();
+  return name.toLowerCase().endsWith(".md") ? name : name + ".md";
+}
+function renderMarkdown(md) {
+  if (window.marked && window.DOMPurify) {
+    return `<div class="md">${DOMPurify.sanitize(marked.parse(md || ""))}</div>`;
+  }
+  return `<pre>${escapeHtml(md || "(empty)")}</pre>`; // offline fallback
+}
+
+function render() {
+  list.innerHTML = "";
+  for (const [, it] of items) {
+    const div = document.createElement("div");
+    div.className = "item";
+    const statusClass = it.status === "ocr" ? "pending" : it.status;
+    const statusHtml = {
+      pending: '<span class="dots">converting</span>',
+      ocr: '<span class="dots">casting OCR magic</span>',
+      done: "ready 💖", error: "oops 😢",
+    }[it.status];
+    const ocrBadge = it.ocrUsed ? `<span class="status ocr-tag">🔮 OCR</span>` : "";
+
+    div.innerHTML = `
+      <div class="top">
+        <span class="emoji">${emojiFor(it.original)}</span>
+        <span class="src">${escapeHtml(it.original)}</span>
+        ${ocrBadge}
+        <span class="status ${statusClass}">${statusHtml}</span>
+      </div>`;
+
+    if (it.status === "done") {
+      if (it.garbled) {
+        const w = document.createElement("div");
+        w.className = "warn";
+        w.innerHTML = `<span>😵‍💫 this PDF's text is unreadable (fonts have no Unicode map).</span>`;
+        const btn = document.createElement("button");
+        btn.className = "pill";
+        btn.style.padding = "6px 12px"; btn.style.fontSize = ".82rem";
+        btn.textContent = OCR_READY ? "🔮 Re-do with OCR magic" : "OCR not paired";
+        btn.disabled = !OCR_READY;
+        btn.addEventListener("click", async () => {
+          const ok = await confirmCost([it], it.pages || 1, false);
+          if (ok) convertItem(it, true);
+        });
+        w.append(btn);
+        div.append(w);
+      }
+
+      // name + download
+      const row = document.createElement("div");
+      row.className = "name-row";
+      row.innerHTML = `<label>save as</label>`;
+      const input = document.createElement("input");
+      input.value = it.name;
+      input.addEventListener("input", e => { it.name = e.target.value; it.renamed = true; });
+      const dl = document.createElement("button");
+      dl.className = "pill";
+      dl.textContent = "💾 Download";
+      dl.addEventListener("click", () => downloadOne(it));
+      row.append(input, dl);
+      div.append(row);
+
+      // tabbed preview (rendered / source)
+      const tabs = document.createElement("div");
+      tabs.className = "tabs";
+      const tPrev = document.createElement("button");
+      tPrev.className = "tab active"; tPrev.textContent = "👀 Preview";
+      const tSrc = document.createElement("button");
+      tSrc.className = "tab"; tSrc.textContent = "</> Source";
+      tabs.append(tPrev, tSrc);
+
+      const vPrev = document.createElement("div");
+      vPrev.className = "view"; vPrev.innerHTML = renderMarkdown(it.markdown);
+      const vSrc = document.createElement("div");
+      vSrc.className = "view source hidden";
+      vSrc.innerHTML = `<pre>${escapeHtml(it.markdown || "(empty)")}</pre>`;
+
+      tPrev.addEventListener("click", () => {
+        tPrev.classList.add("active"); tSrc.classList.remove("active");
+        vPrev.classList.remove("hidden"); vSrc.classList.add("hidden");
+      });
+      tSrc.addEventListener("click", () => {
+        tSrc.classList.add("active"); tPrev.classList.remove("active");
+        vSrc.classList.remove("hidden"); vPrev.classList.add("hidden");
+      });
+      div.append(tabs, vPrev, vSrc);
+    } else if (it.status === "error") {
+      const e = document.createElement("div");
+      e.className = "errmsg";
+      e.textContent = "😢 " + (it.error || "conversion failed");
+      div.append(e);
+    }
+    list.append(div);
+  }
+  refreshControls();
+}
+
+function downloadOne(it) {
+  const blob = new Blob([it.markdown], { type: "text/markdown" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = ensureMd(it.name);
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// Convert one item. force_ocr is sent ONLY when forceOcr === true, so the
+// first (free) pass never spends API tokens.
+async function convertItem(it, forceOcr) {
+  it.status = forceOcr ? "ocr" : "pending";
+  it.error = null;
+  render();
+
+  const fd = new FormData();
+  fd.append("file", it.file);
+  if (forceOcr) fd.append("force_ocr", "1");
+
+  try {
+    const res = await fetch("/convert", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "conversion failed");
+    it.markdown = data.markdown;
+    if (!it.renamed) it.name = data.suggested_name;
+    it.garbled = !!data.garbled;
+    it.ocrUsed = !!data.ocr_used;
+    it.pages = data.pages || 0;
+    it.isPdf = !!data.can_ocr;
+    it.status = "done";
+    celebrate();
+  } catch (err) {
+    it.status = "error";
+    it.error = err.message;
+  }
+  render();
+}
+
+async function addFiles(fileList) {
+  const batch = [];
+  for (const file of fileList) {
+    const id = nextId++;
+    const it = { original: file.name, name: file.name, markdown: "", status: "pending", file };
+    items.set(id, it);
+    batch.push(it);
+  }
+  render();
+  // 1) free local conversion for everything
+  for (const it of batch) await convertItem(it, false);
+  // 2) offer OCR (with a cost estimate) for whatever still needs it
+  await maybeOfferOcr(batch);
+}
+
+// After a batch converts, collect PDFs that would benefit from OCR and ask
+// once — with a cost estimate — before spending anything.
+async function maybeOfferOcr(batch) {
+  if (!OCR_READY) return;
+  const always = forceOcrEl.checked;
+  const candidates = batch.filter(it =>
+    it.status === "done" && it.isPdf && !it.ocrUsed && (always || it.garbled));
+  if (!candidates.length) return;
+
+  const pages = candidates.reduce((s, it) => s + (it.pages || 1), 0);
+  const ok = await confirmCost(candidates, pages, always);
+  if (!ok) return;
+  for (const it of candidates) await convertItem(it, true);
+}
+
+// Cute yes/no modal showing the estimate. Resolves true/false.
+function confirmCost(candidates, pages, always) {
+  return new Promise(resolve => {
+    const usd = pages * OCR_USD_PER_PAGE;
+    const tokens = pages * OCR_TOKENS_PER_PAGE;
+    const nFiles = candidates.length;
+    const why = always ? "you turned on" : "look unreadable, so they'd love";
+    document.getElementById("modalLead").innerHTML =
+      `${nFiles} PDF${nFiles > 1 ? "s" : ""} ${always ? "" : why} ✨ OCR magic` +
+      `${always ? ` (you turned on "always OCR")` : ""}.`;
+    document.getElementById("modalCost").textContent = "≈ $" + usd.toFixed(2);
+    document.getElementById("modalDetail").textContent =
+      `${pages} page${pages > 1 ? "s" : ""} · ~${tokens.toLocaleString()} tokens`;
+    overlay.classList.remove("hidden");
+
+    const yes = document.getElementById("modalYes");
+    const no = document.getElementById("modalNo");
+    function cleanup(val) {
+      overlay.classList.add("hidden");
+      yes.removeEventListener("click", onYes);
+      no.removeEventListener("click", onNo);
+      overlay.removeEventListener("click", onBg);
+      resolve(val);
+    }
+    function onYes() { cleanup(true); }
+    function onNo() { cleanup(false); }
+    function onBg(e) { if (e.target === overlay) cleanup(false); }
+    yes.addEventListener("click", onYes);
+    no.addEventListener("click", onNo);
+    overlay.addEventListener("click", onBg);
+  });
+}
+
+// --- folder & multi-file extraction from a drop -----------------------------
+function readEntries(reader) {
+  return new Promise(res => reader.readEntries(res, () => res([])));
+}
+async function walkEntry(entry) {
+  if (!entry) return [];
+  if (entry.isFile) {
+    const file = await new Promise((res, rej) => entry.file(res, rej)).catch(() => null);
+    return file ? [file] : [];
+  }
+  if (entry.isDirectory) {
+    const reader = entry.createReader();
+    const out = [];
+    let batch;
+    do {
+      batch = await readEntries(reader);
+      for (const e of batch) out.push(...await walkEntry(e));
+    } while (batch.length);
+    return out;
+  }
+  return [];
+}
+async function filesFromDrop(dt) {
+  const items = dt.items;
+  if (items && items.length && items[0].webkitGetAsEntry) {
+    const entries = [...items].map(i => i.webkitGetAsEntry()).filter(Boolean);
+    const out = [];
+    for (const en of entries) out.push(...await walkEntry(en));
+    if (out.length) return out;
+  }
+  return [...dt.files];
+}
+// Skip junk: hidden files and macOS/Windows cruft.
+function keep(file) {
+  const n = file.name;
+  return n && !n.startsWith(".") && n !== "Thumbs.db";
+}
+
+// tiny confetti burst when a file finishes
+function celebrate() {
+  const emojis = ["✨","💖","🌸","🎉","⭐","💫"];
+  for (let i = 0; i < 14; i++) {
+    const c = document.createElement("span");
+    c.textContent = emojis[i % emojis.length];
+    c.style.cssText = `position:fixed;left:${40+Math.random()*20}%;top:40%;font-size:${12+Math.random()*16}px;
+      pointer-events:none;z-index:99;transition:transform 1s ease-out,opacity 1s;`;
+    document.body.appendChild(c);
+    requestAnimationFrame(() => {
+      const dx = (Math.random()-.5)*500, dy = (Math.random()-.7)*500;
+      c.style.transform = `translate(${dx}px,${dy}px) rotate(${Math.random()*360}deg)`;
+      c.style.opacity = "0";
+    });
+    setTimeout(() => c.remove(), 1100);
+  }
+}
+
+downloadAllBtn.addEventListener("click", async () => {
+  const payload = { items: [...items.values()].filter(i => i.status === "done")
+    .map(i => ({ filename: ensureMd(i.name), content: i.markdown })) };
+  const res = await fetch("/zip", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload) });
+  if (!res.ok) { alert("Could not build zip 😢"); return; }
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "markdown_magic.zip";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+mergeAllBtn.addEventListener("click", () => {
+  const done = [...items.values()].filter(i => i.status === "done");
+  if (!done.length) return;
+  const name = prompt("✨ Name your merged Markdown file:", "merged.md");
+  if (name === null) return; // cancelled
+  const merged = done.map(it => (it.markdown || "").trim()).join("\n\n---\n\n") + "\n";
+  const blob = new Blob([merged], { type: "text/markdown" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = ensureMd(name);
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+clearBtn.addEventListener("click", () => { items.clear(); render(); });
+
+function intake(fileList) {
+  const files = [...fileList].filter(keep);
+  if (files.length) addFiles(files);
+}
+
+drop.addEventListener("click", () => picker.click());
+picker.addEventListener("change", e => { intake(e.target.files); picker.value = ""; });
+pickFolder.addEventListener("click", () => folderPicker.click());
+folderPicker.addEventListener("change", e => { intake(e.target.files); folderPicker.value = ""; });
+
+const magicEl = drop.querySelector(".magic");
+const MAGIC_DEFAULT = magicEl.innerHTML;
+["dragenter","dragover"].forEach(ev =>
+  drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("hover");
+    magicEl.innerHTML = "YESSS DROP IT! 💖✨"; }));
+["dragleave","drop"].forEach(ev =>
+  drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("hover");
+    magicEl.innerHTML = MAGIC_DEFAULT; }));
+drop.addEventListener("drop", async e => {
+  e.preventDefault();
+  const files = (await filesFromDrop(e.dataTransfer)).filter(keep);
+  if (files.length) addFiles(files);
+});
+
+render();
+</script>
+</body>
+</html>
